@@ -353,10 +353,10 @@ class PreferencesPage extends React.Component {
     )
   }
 
-  // How many pictures are fetched ahead of the one on screen
+  // How many pictures are fetched either side of the one on screen
   imagePreloadField () {
     const prefs = this.props.state.saved.prefs
-    const count = prefs.imagePreloadCount == null ? 10 : prefs.imagePreloadCount
+    const count = prefs.imagePreloadCount == null ? 5 : prefs.imagePreloadCount
 
     return (
       <Preference>
@@ -367,11 +367,12 @@ class PreferencesPage extends React.Component {
           max='50'
           style={{ width: 80 }}
           value={String(count)}
-          onChange={(e, value) => this.handleNumberPref('imagePreloadCount', value, 10)}
+          onChange={(e, value) => this.handleNumberPref('imagePreloadCount', value, 5)}
         />
         <p>
-          Pictures fetched ahead of the one you are looking at, so stepping
-          forward does not wait for the download. Zero fetches nothing ahead.
+          Pictures fetched either side of the one you are looking at, so
+          stepping on or back does not wait for the download. Five means the
+          next five and the last five. Zero fetches nothing.
         </p>
       </Preference>
     )

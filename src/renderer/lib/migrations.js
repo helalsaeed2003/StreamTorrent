@@ -30,6 +30,7 @@ function run (state) {
   if (semver.lt(version, '0.17.2')) migrate_0_17_2(saved)
   if (semver.lt(version, '0.21.0')) migrate_0_21_0(saved)
   if (semver.lt(version, '0.22.0')) migrate_0_22_0(saved)
+  if (semver.lt(version, '0.98.8')) migrate_0_98_8(saved)
 
   // Settings added after the fork, which no old config has
   fillInNewSettings(saved)
@@ -240,6 +241,16 @@ function migrate_0_22_0 (saved) {
 }
 
 /**
+ * Pictures are now fetched behind the one on screen as well as ahead of it,
+ * so the setting is asked for twice over and ten of them meant twenty
+ * pictures being fetched at once. It goes back to five, unless it had been
+ * changed from the ten it used to arrive as.
+ */
+function migrate_0_98_8 (saved) {
+  if (saved.prefs.imagePreloadCount === 10) saved.prefs.imagePreloadCount = 5
+}
+
+/**
  * Settings this fork added. They are filled in on every start rather than at
  * one version, so that a config written by an older build never comes back
  * missing one of them.
@@ -264,7 +275,7 @@ function fillInNewSettings (saved) {
     saved.prefs.slideshowSeconds = 6
   }
   if (saved.prefs.imagePreloadCount == null) {
-    saved.prefs.imagePreloadCount = 10
+    saved.prefs.imagePreloadCount = 5
   }
   if (saved.prefs.imageAutoFit == null) {
     saved.prefs.imageAutoFit = false

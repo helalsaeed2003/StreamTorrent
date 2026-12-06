@@ -23,11 +23,25 @@ const OVERSCAN = 12
 // How many rows to draw before the list has been measured
 const ROWS_BEFORE_MEASURING = 60
 
+// How long a file reached through "Take to location" stays marked, in ms
+const REVEAL_SHOWN_FOR = 2500
+
 module.exports = class TorrentList extends React.Component {
   // The list scrolls inside .content, which is owned by the app shell. Watch it
   // so we always know where the user was, and put them back there when they
   // come back from the player instead of jumping to the top.
   componentDidMount () {
+    // Pressing anywhere but the search box lets go of it, so what is typed
+    // next is a key for the app rather than more of the search. The search
+    // itself stays open: the close button and Escape are what shut it.
+    this.handleMouseDown = (e) => {
+      const input = document.querySelector('.find-bar .find-input')
+      if (!input || document.activeElement !== input) return
+      if (e.target.closest && e.target.closest('.find-bar')) return
+      input.blur()
+    }
+    document.addEventListener('mousedown', this.handleMouseDown, true)
+
     this.scrollElem = document.querySelector('.content')
     if (!this.scrollElem) return
 
@@ -51,8 +65,42 @@ module.exports = class TorrentList extends React.Component {
     if (this.scrollElem && this.handleScroll) {
       this.scrollElem.removeEventListener('scroll', this.handleScroll)
     }
+    if (this.handleMouseDown) {
+      document.removeEventListener('mousedown', this.handleMouseDown, true)
+      this.handleMouseDown = null
+    }
+    clearTimeout(this.revealTimer)
+    this.revealTimer = null
     this.scrollElem = null
     this.listBody = null
+  }
+
+  /**
+   * Puts a file reached through "Take to location" on screen. The rows that
+   * are not drawn still take up their height, so where the row is can be
+   * worked out from its place in the list without it existing yet.
+   *
+   * The mark is left on it for a moment afterwards, which is what the timer
+   * is for: it is also what says this has already been done, so the scroll
+   * is not forced again on every redraw while the user reads the list.
+   */
+  scrollToRevealedFile () {
+    const state = this.props.state
+    if (!state.reveal || this.revealRow == null) return
+    if (this.revealTimer || !this.scrollElem) return
+
+    // A third of the way down rather than hard against the top, so the
+    // folders it sits in can be seen above it
+    const elem = this.scrollElem
+    const want = (this.listTop || 0) + this.revealRow * ROW_HEIGHT -
+      Math.floor(elem.clientHeight / 3)
+    elem.scrollTop = Math.max(0, want)
+
+    this.revealTimer = setTimeout(() => {
+      this.revealTimer = null
+      this.props.state.reveal = null
+      dispatch('update')
+    }, REVEAL_SHOWN_FOR)
   }
 
   // Where the file list starts can only be known once it has been laid out,
@@ -60,6 +108,7 @@ module.exports = class TorrentList extends React.Component {
   componentDidUpdate () {
     if (!this.listBody || !this.rowCount) return
     this.measureList()
+    this.scrollToRevealedFile()
     const want = this.visibleRange(this.rowCount)
     const drawn = this.drawnRange
     if (!drawn || want.first !== drawn.first || want.last !== drawn.last) {
@@ -452,6 +501,7 @@ module.exports = class TorrentList extends React.Component {
   // no more to draw than a torrent with ten.
   renderTorrentDetails (torrentSummary) {
     const state = this.props.state
+    this.revealRow = null
     let filesElement
     if (torrentSummary.error || !torrentSummary.files) {
       let message = ''
@@ -483,6 +533,7 @@ module.exports = class TorrentList extends React.Component {
           torrentSummary, state.saved.prefs.sortByName), 0, [])
 
       this.rowCount = rows.length
+      this.revealRow = revealRowIn(rows, state.reveal, torrentSummary.infoHash)
       const range = this.visibleRange(rows.length)
       this.drawnRange = range
 
@@ -622,13 +673,27 @@ module.exports = class TorrentList extends React.Component {
     )
   }
 
-  // What searching would show: every file that matches, wherever it is.
-  // Described rather than drawn, so only the part on screen costs anything
-  // to put together.
+  /**
+   * What searching shows: every file that matches, each one still inside the
+   * folders it lives in, so a hit several folders down can be seen for where
+   * it is. Folders with nothing matching inside them are left out, and the
+   * ones that are shown are open whether or not they were open before: the
+   * search is what decides what is on screen, not the folder buttons.
+   *
+   * The whole tree is walked once, from the bottom up, so a torrent of
+   * thousands of files costs one pass however deep its folders go.
+   */
   collectSearchRows (torrentSummary, query) {
     const matches = this.matchesFor(torrentSummary, query)
     if (matches.length === 0) return [{ empty: true }]
-    return matches.map(({ file, index }) => ({ file, index, depth: 0 }))
+
+    const wanted = new Set(matches.map(match => match.index))
+    const state = this.props.state
+    const tree = FileTree.getTree(torrentSummary, state.saved.prefs.sortByName)
+
+    const rows = []
+    collectMatchingRows(tree, 0, wanted, rows)
+    return rows
   }
 
   // Walks the folder tree and collects the rows that are currently visible:
@@ -667,7 +732,7 @@ module.exports = class TorrentList extends React.Component {
     }
     if (row.folder) {
       return this.renderFolderRow(torrentSummary, row.folder, row.depth,
-        row.isExpanded)
+        row.isExpanded, row.searching)
     }
     return this.renderFileRow(torrentSummary, row.file, row.index, row.depth)
   }
@@ -684,7 +749,7 @@ module.exports = class TorrentList extends React.Component {
   }
 
   // A collapsible folder, like a row in a file explorer. Collapsed by default.
-  renderFolderRow (torrentSummary, node, depth, isExpanded) {
+  renderFolderRow (torrentSummary, node, depth, isExpanded, searching) {
     const infoHash = torrentSummary.infoHash
     const fileCount = node.fileCount
     const size = node.byteCount > 0 ? prettyBytes(node.byteCount) : null
@@ -692,8 +757,13 @@ module.exports = class TorrentList extends React.Component {
     return (
       <tr
         key={'folder-' + node.key}
-        className={'folder-row' + (isExpanded ? ' expanded' : '')}
-        onClick={dispatcher('toggleFolder', infoHash, node.key)}
+        className={'folder-row' + (isExpanded ? ' expanded' : '') +
+          (searching ? ' searching' : '')}
+        // A folder shown because the search found something inside it is open
+        // because of that, so there is nothing for clicking it to close
+        onClick={searching
+          ? stopClick
+          : dispatcher('toggleFolder', infoHash, node.key)}
       >
         <td className='col-icon' />
         <td className='col-name' style={{ paddingLeft: indentFor(depth) }}>
@@ -778,7 +848,11 @@ module.exports = class TorrentList extends React.Component {
     // A file we can't show and don't have can't be opened at all
     const rowClass = (!isPlayable && !isDone) ? 'disabled' : ''
 
+    const isRevealed = !!state.reveal &&
+      state.reveal.infoHash === infoHash && state.reveal.index === index
+
     const classes = ['file-row']
+    if (isRevealed) classes.push('revealed')
     if (isStreaming) classes.push('streaming')
     if (isLastPlayed) classes.push('last-played')
     if (file.played) classes.push('played')
@@ -1026,6 +1100,49 @@ function spacerRow (where, count) {
 
 function matchingFiles (torrentSummary, query) {
   return FileSearch.matchingFiles(torrentSummary, query)
+}
+
+// For a row that does nothing when clicked, where the click must still not
+// reach the torrent underneath, which would fold itself away
+function stopClick (e) {
+  e.stopPropagation()
+}
+
+// Where in the list the file that "Take to location" asked for has ended up,
+// or null when it is not this torrent's list or is not in it
+function revealRowIn (rows, reveal, infoHash) {
+  if (!reveal || reveal.infoHash !== infoHash) return null
+  const at = rows.findIndex((row) => !row.folder && row.index === reveal.index)
+  return at < 0 ? null : at
+}
+
+/**
+ * Adds the rows for one folder of a search: the files in it that match, and
+ * the folders under it that hold a match somewhere. Returns whether anything
+ * matched inside, which is how a folder with nothing in it is left out
+ * without walking its contents twice.
+ *
+ * The rows of a folder are gathered before the folder's own row is known to
+ * be wanted, so they are built to one side and only then added on.
+ */
+function collectMatchingRows (node, depth, wanted, rows) {
+  let found = false
+
+  node.folders.forEach((folder) => {
+    const inside = []
+    if (!collectMatchingRows(folder, depth + 1, wanted, inside)) return
+    rows.push({ folder, depth, isExpanded: true, searching: true })
+    rows.push(...inside)
+    found = true
+  })
+
+  node.files.forEach((entry) => {
+    if (!wanted.has(entry.index)) return
+    rows.push({ file: entry.file, index: entry.index, depth })
+    found = true
+  })
+
+  return found
 }
 
 // Every video or image inside a folder, however deeply nested

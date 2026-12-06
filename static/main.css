@@ -1059,6 +1059,32 @@ video::-webkit-media-text-track-container {
   background: rgba(255, 255, 255, 0.2);
 }
 
+/*
+ * A folder shown because the search found something inside it. It is open
+ * because of the search rather than because it was opened, and clicking it
+ * does nothing, so it does not light up under the pointer either.
+ */
+.torrent-details tr.folder-row.searching {
+  cursor: default;
+}
+
+.torrent-details tr.folder-row.searching:hover {
+  background: none;
+}
+
+/*
+ * The file "Take to location" was asked for, marked for a moment after the
+ * list has scrolled to it so it can be picked out from the rows around it
+ */
+.torrent-details tr.file-row.revealed {
+  background: rgba(74, 144, 217, 0.3);
+  box-shadow: inset 3px 0 0 #4a90d9;
+}
+
+.torrent-details tr.file-row.revealed:hover {
+  background: rgba(74, 144, 217, 0.38);
+}
+
 /* The file being downloaded right now */
 .torrent-details tr.file-row.streaming td.col-progress {
   color: #ff4081;
@@ -1262,11 +1288,36 @@ video::-webkit-media-text-track-container {
   outline: none;
 }
 
-/* Chromium hides the arrows until the box is hovered; they are what the
-   second-at-a-time stepping is for, so they stay */
-.player .controls.image-controls .image-speed input::-webkit-inner-spin-button {
+/* The browser draws its own arrows in system colours, which are nothing like
+   the bar. Ours are next to the box instead; see .image-speed-steps */
+.player .controls.image-controls .image-speed input::-webkit-inner-spin-button,
+.player .controls.image-controls .image-speed input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+
+/* Stacked one above the other, in the space a spin button would have taken */
+.player .controls.image-controls .image-speed-steps {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-left: 1px;
+}
+
+.player .controls.image-controls .image-speed-steps .icon.step {
+  font-size: 15px;
+  line-height: 8px;
+  height: 8px;
+  color: #eee;
+  opacity: 0.65;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  user-select: none;
+}
+
+.player .controls.image-controls .image-speed-steps .icon.step:hover {
   opacity: 1;
-  height: 18px;
 }
 
 .player .controls.image-controls .image-speed .unit {

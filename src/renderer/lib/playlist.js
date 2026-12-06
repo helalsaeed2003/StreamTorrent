@@ -4,7 +4,7 @@ module.exports = {
   hasPrevious,
   getPreviousIndex,
   getIndexAhead,
-  getUpcomingIndexes,
+  getSurroundingIndexes,
   getPosition,
   getCurrentLocalURL,
   getLocalURL
@@ -57,11 +57,31 @@ function getIndexAhead (state, offset, clamp) {
   return cache.list[to]
 }
 
-// The next few files, for fetching ahead of where the user is
-function getUpcomingIndexes (state, count) {
+/**
+ * The files either side of the one open, for fetching before the user steps
+ * to them. Nearest first, so that the one about to be reached is asked for
+ * before the ones further out.
+ *
+ * Stepping back through pictures is as common as stepping forward, so the
+ * ones already passed are worth holding on to as well.
+ */
+function getSurroundingIndexes (state, ahead, behind) {
   updateCache(state)
-  if (cache.at < 0 || !(count > 0)) return []
-  return cache.list.slice(cache.at + 1, cache.at + 1 + count)
+  if (cache.at < 0) return []
+
+  const forward = Math.max(0, ahead | 0)
+  const back = Math.max(0, behind | 0)
+
+  const wanted = []
+  for (let step = 1; step <= Math.max(forward, back); step++) {
+    if (step <= forward && cache.at + step < cache.list.length) {
+      wanted.push(cache.list[cache.at + step])
+    }
+    if (step <= back && cache.at - step >= 0) {
+      wanted.push(cache.list[cache.at - step])
+    }
+  }
+  return wanted
 }
 
 // Where we are in the folder, as "3 of 129". Null when there is no list.

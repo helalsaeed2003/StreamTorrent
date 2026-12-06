@@ -108,17 +108,19 @@ module.exports = class PlaybackController {
   }
 
   /**
-   * Asks the torrent engine for the next few pictures in the folder, so that
-   * stepping forward finds them already downloaded.
+   * Asks the torrent engine for the pictures either side of the one on
+   * screen, so that stepping to them finds them already downloaded. Back as
+   * well as forward: going back through a folder is as common as going on.
    *
    * They are asked for as torrent selections, not fetched over HTTP: the
    * built-in server holds a connection open until a file has arrived, and a
    * browser allows only six to one host, so fetching ahead that way starves
    * the picture the user is actually looking at.
    */
-  preloadAhead () {
+  preloadNearby () {
     const state = this.state
-    const ahead = state.imageAhead || (state.imageAhead = { infoHash: null, indexes: [] })
+    const nearby = state.imageNearby ||
+      (state.imageNearby = { infoHash: null, indexes: [] })
 
     let wanted = []
     let infoHash = null
@@ -128,18 +130,19 @@ module.exports = class PlaybackController {
       const count = Number(prefs.imagePreloadCount)
       infoHash = state.playing.infoHash
       if (count > 0) {
-        wanted = Playlist.getUpcomingIndexes(state, Math.min(count, 50))
+        const either = Math.min(count, 50)
+        wanted = Playlist.getSurroundingIndexes(state, either, either)
       }
     }
 
-    const same = ahead.infoHash === infoHash &&
-      ahead.indexes.length === wanted.length &&
-      ahead.indexes.every((index, at) => index === wanted[at])
+    const same = nearby.infoHash === infoHash &&
+      nearby.indexes.length === wanted.length &&
+      nearby.indexes.every((index, at) => index === wanted[at])
     if (same) return
 
-    const was = ahead.infoHash
-    ahead.infoHash = infoHash
-    ahead.indexes = wanted
+    const was = nearby.infoHash
+    nearby.infoHash = infoHash
+    nearby.indexes = wanted
 
     // The torrent being left behind has to be told as well, or it goes on
     // fetching pictures nobody is looking at any more
@@ -622,7 +625,7 @@ module.exports = class PlaybackController {
       state.playing.zoom = 1
       state.playing.zoomX = 0.5
       state.playing.zoomY = 0.5
-      setTimeout(() => this.preloadAhead(), 0)
+      setTimeout(() => this.preloadNearby(), 0)
     }
 
     // Always start at the beginning, and offer to jump to where the user left
@@ -692,12 +695,12 @@ module.exports = class PlaybackController {
     // ...and no slideshow goes on stepping through a folder nobody is looking at
     this.stopSlideshow()
 
-    // Pictures asked for ahead of the viewer are no longer wanted
-    const ahead = this.state.imageAhead
-    if (ahead && ahead.infoHash) {
-      const was = ahead.infoHash
-      ahead.infoHash = null
-      ahead.indexes = []
+    // Pictures asked for around the viewer are no longer wanted
+    const nearby = this.state.imageNearby
+    if (nearby && nearby.infoHash) {
+      const was = nearby.infoHash
+      nearby.infoHash = null
+      nearby.indexes = []
       dispatch('applySelections', was)
     }
 

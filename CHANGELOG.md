@@ -4,6 +4,42 @@ All notable changes to StreamTorrent are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version
 numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.8] - 2026-12-07
+
+### Added
+
+- **"Take to location" on a search result.** Right-clicking a file the search
+  found offers to go to it: the search closes, the folders it lives in open,
+  and the list scrolls to it and marks it for a moment so it can be picked
+  out from the rows around it.
+
+### Changed
+
+- **A search shows the folders a file is in.** A hit several folders down was
+  listed on its own, with nothing to say where in the torrent it was. The
+  folders leading down to it are shown above it now, and folders with nothing
+  matching inside them are left out. They are open because the search put
+  them there rather than because they were opened, so clicking one does
+  nothing.
+- **A search belongs to the torrent it was made in.** Opening another torrent,
+  or closing the one being searched, closes the search rather than carrying
+  what was typed over to a torrent it was never meant for.
+- **Pictures are fetched behind as well as ahead.** Going back through a
+  folder waited for the download every time, having thrown away what had just
+  been passed. The setting in Preferences, under the image viewer, now reads
+  either way: five means the next five and the last five. It arrives as five
+  rather than the ten it used to be, since it is now asked for twice over.
+
+### Fixed
+
+- Pressing anywhere outside the search box left it holding the keyboard, so
+  keys meant for the app were typed into the search instead. The box lets go
+  when something else is pressed. The search itself stays open: the close
+  button and Escape are what shut it.
+- The up and down arrows on the seconds box in the picture viewer were drawn
+  by the browser in its own colours - dark on white, against a dark bar.
+  They are the app's own now, in the colours of the bar around them.
+
 ## [0.98.7] - 2026-12-06
 
 ### Changed

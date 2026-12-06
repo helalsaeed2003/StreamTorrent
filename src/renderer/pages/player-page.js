@@ -642,9 +642,43 @@ function renderSlideshowSpeed (state) {
         aria-label='Seconds each picture is shown for'
         onChange={handleSpeedChange}
       />
+      {/*
+        The arrows the browser puts on a number box are drawn by the system
+        and come out light grey on white, which is nothing like the rest of
+        the bar. These are the same two arrows in the colours of the bar;
+        the browser's own are hidden in the stylesheet.
+      */}
+      <span className='image-speed-steps'>
+        <i
+          className='icon step up'
+          role='button'
+          title='A second longer'
+          aria-label='A second longer'
+          onClick={() => stepSlideshowSeconds(now, 1)}
+        >
+          arrow_drop_up
+        </i>
+        <i
+          className='icon step down'
+          role='button'
+          title='A second shorter'
+          aria-label='A second shorter'
+          onClick={() => stepSlideshowSeconds(now, -1)}
+        >
+          arrow_drop_down
+        </i>
+      </span>
       <span className='unit'>s</span>
     </span>
   )
+}
+
+// One of those arrows. Stops at a second and at ten minutes, the same ends
+// the box itself keeps to.
+function stepSlideshowSeconds (now, by) {
+  const wanted = Math.max(1, Math.min(600, now + by))
+  if (wanted === now) return
+  dispatch('updatePreferences', 'slideshowSeconds', wanted)
 }
 
 // Typed into, or stepped with the arrows. Anything that is not a number yet,

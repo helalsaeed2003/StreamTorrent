@@ -355,14 +355,14 @@ module.exports = class TorrentListController {
       ? state.streaming.fileIndex
       : -1
 
-    // What the image viewer wants next, for as long as it is open on this
-    // torrent
-    const ahead = state.imageAhead && state.imageAhead.infoHash === infoHash
-      ? state.imageAhead.indexes
+    // The pictures around the one the image viewer is showing, for as long
+    // as it is open on this torrent
+    const nearby = state.imageNearby && state.imageNearby.infoHash === infoHash
+      ? state.imageNearby.indexes
       : []
 
     torrentSummary.selections = torrentSummary.files.map(
-      (file, i) => preloads.has(i) || ahead.includes(i) || i === streamingIndex)
+      (file, at) => preloads.has(at) || nearby.includes(at) || at === streamingIndex)
 
     if (torrentSummary.selections.some(Boolean)) {
       if (torrentSummary.status === 'paused') {
@@ -389,7 +389,18 @@ module.exports = class TorrentListController {
     const file = torrentSummary.files[index]
     if (!file) return
 
+    // Only worth offering on a search result: without a search the file is
+    // already being shown where it lives
+    const searching = this.state.find.active &&
+      String(this.state.find.query || '').trim() !== ''
+
     showContextMenu([
+      searching && {
+        label: 'Take to location',
+        action: 'revealFile',
+        args: [infoHash, index]
+      },
+      searching && { type: 'separator' },
       PlaybackPosition.hasProgress(file) && {
         label: `Clear progress (${formatPosition(file.currentTime)})`,
         action: 'clearFileProgress',
@@ -401,6 +412,29 @@ module.exports = class TorrentListController {
         args: [infoHash, index]
       }
     ])
+  }
+
+  /**
+   * "Take to location" on a search result: puts the list back as it normally
+   * stands and shows the file where it lives, with every folder on the way
+   * down to it open. The search itself is closed by the dispatcher before
+   * this runs.
+   */
+  revealFile (infoHash, index) {
+    const state = this.state
+    const torrentSummary = TorrentSummary.getByKey(state, infoHash)
+    if (!torrentSummary || !torrentSummary.files) return
+    if (!torrentSummary.files[index]) return
+
+    state.selectedInfoHash = infoHash
+
+    const tree = FileTree.getTree(torrentSummary, state.saved.prefs.sortByName)
+    for (const key of FileTree.getFolderPath(tree, index)) {
+      state.folderExpanded[FileTree.getFolderKey(infoHash, key)] = true
+    }
+
+    // The list scrolls to it and marks it as it draws, and clears this
+    state.reveal = { infoHash, index }
   }
 
   clearFileProgress (infoHash, index) {

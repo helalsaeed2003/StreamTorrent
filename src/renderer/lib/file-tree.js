@@ -8,6 +8,7 @@
 module.exports = {
   getTree,
   getFolderKey,
+  getFolderPath,
   isPaddingFile
 }
 
@@ -54,6 +55,29 @@ function getTree (torrentSummary, sortByName) {
 // The key used to remember whether a folder is expanded
 function getFolderKey (infoHash, folderKey) {
   return infoHash + '|' + folderKey
+}
+
+/**
+ * The keys of the folders a file sits inside, outermost first, so they can
+ * all be opened and the file shown where it lives. Empty when the file is at
+ * the top of the torrent, or when the torrent has no such file.
+ *
+ * `index` is the file's position in torrentSummary.files, as everywhere else.
+ */
+function getFolderPath (tree, index) {
+  const keys = []
+
+  const walk = (node) => {
+    if (node.files.some((entry) => entry.index === index)) return true
+    for (const folder of node.folders) {
+      keys.push(folder.key)
+      if (walk(folder)) return true
+      keys.pop()
+    }
+    return false
+  }
+
+  return walk(tree) ? keys : []
 }
 
 // BEP47 padding files are an implementation detail of the torrent, not

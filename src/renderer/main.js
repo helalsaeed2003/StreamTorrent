@@ -236,6 +236,9 @@ function lazyLoadCast () {
 // 3. dispatch - the event handler calls dispatch(), main.js sends it to a controller
 // 4. controller - the controller handles the event, changing the state object
 function update () {
+  // A search is made inside one torrent, so it goes when that torrent does
+  closeFindIfTorrentChanged()
+
   controllers.playback().showOrHidePlayerControls()
 
   // The offer to jump back to where a video was left off waits for the
@@ -326,10 +329,10 @@ const dispatchHandlers = {
   toggleFind: () => {
     // Only worth anything while a torrent is open: it searches that torrent
     if (!state.selectedInfoHash) return
-    if (state.find.active) rememberSearch()
-    state.find.active = !state.find.active
+    if (state.find.active) return closeFind()
+    state.find.active = true
     state.find.historyOpen = false
-    if (!state.find.active) state.find.query = ''
+    state.find.infoHash = state.selectedInfoHash
   },
   startDraggingTorrent: (infoHash) => {
     state.draggingTorrent = infoHash
@@ -349,6 +352,7 @@ const dispatchHandlers = {
     }
     state.find.active = true
     state.find.query = ''
+    state.find.infoHash = infoHash
   },
   setFindQuery: (query) => {
     state.find.query = query
@@ -386,11 +390,10 @@ const dispatchHandlers = {
     { role: 'delete' },
     { role: 'selectAll' }
   ]),
-  closeFind: () => {
-    rememberSearch()
-    state.find.active = false
-    state.find.historyOpen = false
-    state.find.query = ''
+  closeFind: () => closeFind(),
+  revealFile: (infoHash, index) => {
+    closeFind()
+    controllers.torrentList().revealFile(infoHash, index)
   },
   toggleSelectTorrent: (infoHash) =>
     controllers.torrentList().toggleSelectTorrent(infoHash),
@@ -651,6 +654,33 @@ function resumeTorrents () {
     })
 }
 
+/**
+ * Closes the search when the torrent it was made in is no longer the one
+ * open. The box searches a single torrent's files, so carrying it over to
+ * the next torrent only ever showed the wrong thing, and every way of
+ * leaving a torrent - clicking its title, opening another, dragging it,
+ * deleting it - ends up here.
+ */
+function closeFindIfTorrentChanged () {
+  if (!state.find.active) return
+  if (state.find.infoHash === state.selectedInfoHash) return
+  // Called from update(), so the handler is run rather than dispatched: a
+  // dispatch from here would run update() again inside itself
+  closeFind()
+}
+
+function closeFind () {
+  // Put away first and remembered second: remembering saves the state, which
+  // comes back through update(), which closes a search whose torrent has
+  // gone - and that is this function
+  const query = state.find.query
+  state.find.active = false
+  state.find.historyOpen = false
+  state.find.query = ''
+  state.find.infoHash = null
+  rememberSearch(query)
+}
+
 // How many past searches the box remembers and offers
 const SEARCH_HISTORY_LENGTH = 5
 
@@ -664,10 +694,12 @@ function rememberingSearches () {
  * first, and searching for the same thing twice moves it up rather than
  * listing it twice.
  */
-function rememberSearch () {
+function rememberSearch (searched) {
   if (!rememberingSearches()) return
 
-  const query = String(state.find.query || '').trim()
+  const query = String(
+    searched == null ? state.find.query : searched
+  ).trim()
   if (!query) return
 
   const history = Array.isArray(state.saved.searchHistory)

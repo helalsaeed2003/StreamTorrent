@@ -113,7 +113,13 @@ function getDefaultState () {
     dropBefore: null, /* it would land above this one */
     dropAfter: null, /* ...or below this one */
     /* the search box over the open torrent's files, opened with Ctrl+F */
-    find: { active: false, query: '', historyOpen: false },
+    find: { active: false, query: '', historyOpen: false, infoHash: null },
+    /*
+     * A file the list has been asked to go to, from "Take to location" on a
+     * search result: {infoHash, index}. The list scrolls to it and marks it
+     * for a moment, then clears this.
+     */
+    reveal: null,
     lastPlayed: null, /* {infoHash, fileIndex} of the file played most recently */
     streaming: null, /* {infoHash, fileIndex} of the file being downloaded now */
     tempPath: null, /* the temp folder actually in use, once checked */
@@ -128,12 +134,12 @@ function getDefaultState () {
     preloads: new Map(),
 
     /*
-     * The pictures after the one on screen, which the image viewer asks for
-     * while it is open so that stepping forward does not wait for a
-     * download. Kept apart from the preloads above, which the user chose
-     * with the cloud button and which outlive the viewer.
+     * The pictures either side of the one on screen, which the image viewer
+     * asks for while it is open so that stepping on or back does not wait
+     * for a download. Kept apart from the preloads above, which the user
+     * chose with the cloud button and which outlive the viewer.
      */
-    imageAhead: { infoHash: null, indexes: [] },
+    imageNearby: { infoHash: null, indexes: [] },
 
     /*
      * Saved state is read from and written to a file every time the app runs.
@@ -223,7 +229,7 @@ function setupStateSaved () {
       playlistFollowsSearch: true, /* Next and Previous follow an open search */
       sortByName: true, /* list a torrent's files by name, not in its own order */
       slideshowSeconds: 6, /* image viewer: how long each picture is shown */
-      imagePreloadCount: 10, /* image viewer: pictures fetched ahead */
+      imagePreloadCount: 5, /* image viewer: pictures fetched either side */
       imageAutoFit: false, /* image viewer: fill the window, cutting the edges */
       searchHistory: true /* the search box remembers and offers what was typed */
     },
