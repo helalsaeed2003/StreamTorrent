@@ -73,8 +73,13 @@ function create () {
   win.setIgnoreMouseEvents(true)
 
   watch(main)
-  sync()
+  // Shown first, then put in its place: showing a window puts it on top of
+  // the others this window owns, so syncing first would raise the bars and
+  // then bury them under the picture again. They stayed there, taking no
+  // clicks, until something else moved the window - which is why going full
+  // screen and back brought the controls to life.
   win.showInactive()
+  sync()
 
   log('video window created')
   return win

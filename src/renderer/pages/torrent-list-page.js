@@ -974,6 +974,12 @@ module.exports = class TorrentList extends React.Component {
   }
 }
 
+// The columns of the file list, in order. Every row has all six, so the
+// table's widths never depend on which row happens to be drawn first.
+const COLUMNS = [
+  'col-icon', 'col-name', 'col-progress', 'col-size', 'col-preload', 'col-select'
+]
+
 // How far a row at this depth in the folder tree is indented, in pixels
 function indentFor (depth) {
   return depth * 18
@@ -999,7 +1005,13 @@ function getErrorMessage (torrentSummary) {
  * "Aardstyle/In Our Heads PMV.mp4" however the words are ordered.
  */
 // Stands in for the rows that are not drawn, so the list is as tall as it
-// would be if they all were
+// would be if they all were.
+//
+// It carries the same six cells as a real row, empty, rather than one cell
+// spanning all six. The table lays itself out from the first row it has, and
+// once the list is scrolled far enough for a spacer to be that row, a single
+// spanning cell left the browser to divide the width evenly: every column came
+// out the same size and the file names jumped to the right.
 function spacerRow (where, count) {
   return (
     <tr
@@ -1007,7 +1019,7 @@ function spacerRow (where, count) {
       className='row-spacer'
       style={{ height: count * ROW_HEIGHT }}
     >
-      <td colSpan='6' />
+      {COLUMNS.map(name => <td key={name} className={name} />)}
     </tr>
   )
 }

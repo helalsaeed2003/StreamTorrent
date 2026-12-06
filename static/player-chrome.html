@@ -79,7 +79,9 @@
     }
 
     .player .playback-bar:hover .playback-cursor {
-      top: -6px;
+      /* The bar is 10px tall while hovered and runs from -6px to 4px, so its
+         middle is 1px up: a 12px handle starts 7px up to sit on it */
+      top: -7px;
       margin-left: -6px;
       width: 12px;
       height: 12px;

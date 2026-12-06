@@ -192,6 +192,11 @@ function watch (main) {
   ]
   for (const event of events) main.on(event, sync)
 
+  // The bars are windows of their own, and anything that shows a window of
+  // this family puts it above them. Whenever the app is made the active
+  // window the bars go back on top, so a press always lands on them.
+  main.on('focus', raise)
+
   main.on('minimize', hideEverything)
   main.on('hide', hideEverything)
   main.on('restore', () => { if (open) showWindows() })

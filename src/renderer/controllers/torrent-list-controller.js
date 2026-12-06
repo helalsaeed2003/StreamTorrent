@@ -154,6 +154,79 @@ module.exports = class TorrentListController {
     this.pauseTorrent(torrentSummary, true)
   }
 
+  /**
+   * Takes on what another copy of StreamTorrent has saved: the torrents it
+   * added, the ones it removed, and the settings it changed. Returns whether
+   * anything changed here.
+   *
+   * A torrent another copy added is listed, not started: nothing is fetched
+   * in this window until the user asks for it. A torrent this window is
+   * playing or streaming from is never taken away from under it.
+   */
+  syncFromOtherCopy (changes) {
+    const state = this.state
+    const torrents = state.saved.torrents
+    let touched = false
+
+    for (const torrent of changes.added) {
+      if (torrents.some(t => t.infoHash === torrent.infoHash)) continue
+      torrents.push(this.adoptTorrent(torrent))
+      touched = true
+    }
+
+    for (const infoHash of changes.removed) {
+      const index = torrents.findIndex(t => t.infoHash === infoHash)
+      if (index < 0 || this.isInUseHere(infoHash)) continue
+      // Another copy has deleted the torrent file and whatever was
+      // downloaded, so there is nothing left for this one to work with
+      if (torrents[index].status !== 'paused') {
+        this.pauseTorrent(torrents[index], false)
+      }
+      torrents.splice(index, 1)
+      touched = true
+    }
+
+    for (const key of Object.keys(changes.prefs)) {
+      state.saved.prefs[key] = changes.prefs[key]
+      touched = true
+    }
+
+    return touched
+  }
+
+  /**
+   * A torrent another copy of the app added, made ready for this one: a key
+   * of its own, nothing downloaded and nothing selected. It is listed rather
+   * than started, the same as a torrent found in the list at startup, so this
+   * window fetches nothing until the user asks it to.
+   */
+  adoptTorrent (torrent) {
+    const summary = Object.assign({}, torrent)
+    delete summary.progress
+    delete summary.error
+
+    summary.torrentKey = this.state.nextTorrentKey++
+    if (summary.files) summary.selections = summary.files.map(() => false)
+    else delete summary.selections
+
+    // A torrent saved before its metadata arrived has no file list yet, and
+    // is no use here until it does
+    const needsMetadata = !summary.files || summary.files.length === 0
+    summary.status = needsMetadata ? 'new' : 'paused'
+    if (needsMetadata) {
+      // Started once it is in the list, which the caller is in the middle of
+      setTimeout(() => this.startTorrentingSummary(summary.torrentKey), 0)
+    }
+    return summary
+  }
+
+  // Whether this window is in the middle of something with this torrent
+  isInUseHere (infoHash) {
+    const state = this.state
+    return state.playing.infoHash === infoHash ||
+      (state.streaming && state.streaming.infoHash === infoHash)
+  }
+
   pauseAllTorrents () {
     this.state.saved.torrents.forEach((torrentSummary) => {
       if (torrentSummary.status === 'downloading' ||

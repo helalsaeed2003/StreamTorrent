@@ -151,6 +151,16 @@ function onState (err, _state) {
   // a progress bar and to keep the cursor in sync when playing a video
   setInterval(update, 1000)
 
+  // Another copy of StreamTorrent may be running, and both write the same
+  // state file. Watch it, so a torrent added over there turns up here rather
+  // than only at the next start - and so this copy's own save keeps it.
+  State.watchForOtherCopies(state, (changes) => {
+    if (!controllers.torrentList().syncFromOtherCopy(changes)) return
+    console.log('took on what another copy of the app saved: %d added, %d removed',
+      changes.added.length, changes.removed.length)
+    update()
+  })
+
   // The torrent list and where each video was left off are written out every
   // half minute. Waiting for the app to quit is not enough: an update, which
   // closes the app from outside, a crash or a power cut would take the lot.

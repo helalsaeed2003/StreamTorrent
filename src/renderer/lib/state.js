@@ -2,6 +2,7 @@ const path = require('path')
 const { EventEmitter } = require('events')
 
 const config = require('../../config')
+const sharedState = require('./shared-state')
 const appConfig = require('application-config')(config.APP_NAME)
 const defaultAnnounceList = require('create-torrent').announceList.map((arr) => arr[0])
 
@@ -16,6 +17,15 @@ let unsaved = true
 // Writes go one after another: two at once would be writing the same
 // temporary file over each other
 let writes = Promise.resolve()
+
+// The torrents and preferences as this copy of the app last read or wrote
+// them. Several copies share one state file, so a save lays what this copy
+// changed over what is in the file rather than writing the whole list out.
+let baseline = sharedState.emptyBaseline()
+
+// The size and time of this copy's last write, so its own writes are not
+// mistaken for another copy's
+let lastWrite = null
 
 appConfig.filePath = path.join(config.CONFIG_PATH, 'config.json')
 
@@ -41,7 +51,21 @@ const State = module.exports = Object.assign(new EventEmitter(), {
     if (!unsaved) return
     State.save(...args)
   },
-  saveImmediate
+  saveImmediate,
+
+  /**
+   * Watches the state file for what other copies of the app save. The
+   * callback is given the file's contents and what has changed in it since
+   * this copy last read or wrote it.
+   */
+  watchForOtherCopies (state, onChanged) {
+    return sharedState.watch(appConfig.filePath, () => lastWrite, (disk) => {
+      const changes = sharedState.differences(disk, state.saved, baseline)
+      // Whatever is in the file is known about now, taken on or not
+      baseline = sharedState.baselineOf(disk)
+      onChanged(changes)
+    })
+  }
 })
 
 function getDefaultState () {
@@ -338,6 +362,10 @@ async function load (cb) {
       migrations.run(state)
     }
 
+    // What the file holds, as far as this copy of the app knows. Anything
+    // that differs from this at the next save was changed here.
+    baseline = sharedState.baselineOf(state.saved)
+
     cb(null, state)
   }
 }
@@ -442,31 +470,52 @@ function saveImmediate (state, cb) {
       return torrent
     })
 
-  // Not indented: the torrent list runs to megabytes, and the spaces are a
-  // third of the file, a third of the time spent writing it and a third of
-  // the time spent reading it back at the next start
-  const text = JSON.stringify(copy)
-
   // The file itself is written away from the page, so the window does not
   // stop for it, and one write at a time so two never share the temporary
   // file. Whoever is waiting to quit hears about it either way.
-  writes = writes.then(() => writeOut(text)).then(() => {
+  writes = writes.then(() => writeOut(copy)).then(() => {
     State.emit('stateSaved')
     if (cb) cb()
   })
 }
 
+// Whether the state file is exactly as this copy of the app last left it
+async function untouchedSinceOurWrite (file) {
+  const fs = require('fs')
+  if (!lastWrite) return false
+  const stat = await fs.promises.stat(file).catch(() => null)
+  return !!stat && stat.size === lastWrite.size && stat.mtimeMs === lastWrite.mtimeMs
+}
+
 // Writes the file out beside the old one and moves it over, so a crash or a
-// power cut in the middle leaves the last good copy in place
-async function writeOut (text) {
+// power cut in the middle leaves the last good copy in place. The temporary
+// file is named after this process, since another copy of the app may be
+// writing its own at the same moment.
+async function writeOut (saved) {
   const fs = require('fs')
   const file = appConfig.filePath
-  const temporary = file + '.writing'
+  const temporary = file + '.' + process.pid + '.writing'
 
   try {
     await fs.promises.mkdir(path.dirname(file), { recursive: true })
-    await fs.promises.writeFile(temporary, text)
+
+    // What another copy of the app has done since this one last read or
+    // wrote the file is kept; what this copy changed is laid over it. The
+    // file is only read when something else has written to it, since reading
+    // and parsing megabytes for every save would be felt in the window.
+    const merged = await untouchedSinceOurWrite(file)
+      ? saved
+      : sharedState.merge(saved, await sharedState.readFile(file), baseline)
+
+    // Not indented: the torrent list runs to megabytes, and the spaces are a
+    // third of the file, a third of the time spent writing it and a third of
+    // the time spent reading it back at the next start
+    await fs.promises.writeFile(temporary, JSON.stringify(merged))
     await fs.promises.rename(temporary, file)
+
+    baseline = sharedState.baselineOf(merged)
+    const stat = await fs.promises.stat(file).catch(() => null)
+    lastWrite = stat ? { size: stat.size, mtimeMs: stat.mtimeMs } : null
   } catch (err) {
     console.error('Could not save the state file ' + file, err)
     // A write that failed has not been saved after all

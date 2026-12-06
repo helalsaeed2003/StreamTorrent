@@ -57,8 +57,11 @@ function isMagnetLink (link) {
   return typeof link === 'string' && /^(stream-)?magnet:/.test(link)
 }
 
+// A file summary saved by another copy of the app, or by an older version, may
+// be missing its name; a file with no name has no extension either
 function getFileExtension (file) {
-  const name = typeof file === 'string' ? file : file.name
+  const name = typeof file === 'string' ? file : file && file.name
+  if (typeof name !== 'string') return ''
   return path.extname(name).toLowerCase()
 }
 

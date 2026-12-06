@@ -4,6 +4,37 @@ All notable changes to StreamTorrent are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version
 numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.7] - 2026-12-06
+
+### Changed
+
+- **Two copies of the app running at once no longer undo each other's work.**
+  Both held the whole list in memory and wrote it out whole, so a torrent added
+  in one window vanished as soon as the other window saved, and closing both
+  left whichever closed last in charge. Each copy now remembers what the file
+  held when it last read or wrote it, and lays only its own additions,
+  removals and setting changes over the file as it stands. It also watches the
+  file, so a torrent added in one window turns up in the other within a second
+  rather than at the next start. A torrent both copies have is still written as
+  the copy doing the saving has it, so the last window to save decides where a
+  video was left off. A torrent being played or streamed here is kept even if
+  another copy removes it.
+
+### Fixed
+
+- The item names in a torrent's file list shifted to the right while scrolling.
+  The list only builds the rows on screen and stands in for the rest with a
+  single tall row, and the table takes its column widths from whatever row
+  comes first, which was that stand-in. The stand-in rows now carry the same
+  cells as a real one.
+- None of the player's controls could be pressed after opening a video: the
+  seek bar, pause, back, speed and subtitle buttons all did nothing until going
+  full screen and back. The video window was being put in order against the
+  main window before it was shown, and showing it afterwards put it over the
+  bars, which were then left taking none of the presses.
+- The handle on the seek bar sat to the left of the point it marked, by half
+  its own width. It was being placed by its left edge rather than its centre.
+
 ## [0.98.6] - 2026-11-27
 
 ### Changed

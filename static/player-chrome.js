@@ -45,6 +45,7 @@ let scrubbing = null
 // Whether the handle is being held, and when the video was last told to move:
 // dragging asks for a lot of these, and mpv has better things to do
 let dragging = false
+let dragPointer = null
 let lastSeek = 0
 const SEEK_EVERY = 90
 
@@ -60,9 +61,13 @@ const HOLD_AFTER_DROP = 2000
 // in seconds, before the video is followed again
 const CAUGHT_UP = 1.5
 
+// Where the handle sits along the bar. Only the position is set here: the
+// handle is pulled back by half its own width in the stylesheet, which is
+// what centres it on that point. Taking another 3px off here as well left it
+// sitting 3px to the left of the time it was pointing at.
 function drawCursor (fraction) {
   const at = Math.max(0, Math.min(1, fraction || 0))
-  parts.cursor.style.left = 'calc(' + (at * 100) + '% - 3px)'
+  parts.cursor.style.left = (at * 100) + '%'
 }
 
 function seekTo (fraction, now) {
@@ -166,6 +171,7 @@ function build () {
   // the seek bar, and the video keeps up with it
   parts.scrub.addEventListener('pointerdown', e => {
     dragging = true
+    dragPointer = e.pointerId
     scrubbing = fractionAt(e.clientX)
     held = scrubbing
     drawCursor(held)
@@ -192,6 +198,7 @@ function build () {
   const letGo = e => {
     if (!dragging) return
     dragging = false
+    dragPointer = null
     try {
       parts.scrub.releasePointerCapture(e.pointerId)
     } catch (err) {}
@@ -298,10 +305,33 @@ function listen () {
   })
   // Losing the focus is not the pointer moving: the bars give it up, and the
   // wait before they go is left where it was
-  window.addEventListener('blur', () => act('controlsPointerGone'))
+  window.addEventListener('blur', () => {
+    dropDrag()
+    act('controlsPointerGone')
+  })
   window.addEventListener('wheel', e => {
     act('changeVolume', (-e.deltaY | e.deltaX) / 500)
   })
+}
+
+/**
+ * Lets go of a drag that cannot still be going: the pointer was released
+ * where this window never saw it, or the bars went away while the handle was
+ * held. The seek bar takes hold of the pointer while it is dragged, so a drag
+ * left open would swallow every later press on the bar and none of the
+ * buttons would work.
+ */
+function dropDrag () {
+  if (!dragging) return
+  dragging = false
+  scrubbing = null
+  if (dragPointer != null) {
+    try {
+      parts.scrub.releasePointerCapture(dragPointer)
+    } catch (err) {}
+    dragPointer = null
+  }
+  act('setScrubbing', false)
 }
 
 // Whether the time under the pointer is showing
@@ -367,8 +397,12 @@ function draw (data) {
 
   drawLoaded(shown.bufferedRanges || [])
 
-  // Nothing is under the pointer once the bars are gone
-  if (!shown.visible && hovering) hover(false)
+  // Nothing is under the pointer once the bars are gone, and nothing can
+  // still be dragging the handle either
+  if (!shown.visible) {
+    dropDrag()
+    if (hovering) hover(false)
+  }
 
   // The video is held still while the handle is, which is not the user
   // pausing it, so the button is left alone until the handle is let go
