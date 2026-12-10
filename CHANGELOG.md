@@ -32,6 +32,17 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **None of the player's controls answered after opening a video**, until the
+  player was resized or taken full screen and back. The bars are windows of
+  their own, and Windows routes a window's mouse input through a child window
+  that Chromium leaves hidden when a window is shown without being activated.
+  The bar was drawn, sat in the right place and at the top of the pile, and
+  the hit test landed on it, but nothing inside it ever heard the press. A
+  change of size is what brings that child window out, which is exactly what
+  resizing the player by hand did. It is brought out now whenever a bar is
+  shown, and again once the bar's own page has loaded, since there is nothing
+  to bring out before that. The ordering fix in 0.98.7 put the bars above the
+  picture, which they needed, but it was not what was swallowing the presses.
 - Pressing anywhere outside the search box left it holding the keyboard, so
   keys meant for the app were typed into the search instead. The box lets go
   when something else is pressed. The search itself stays open: the close

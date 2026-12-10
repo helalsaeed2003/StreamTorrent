@@ -82,7 +82,7 @@ function setHovering (data) {
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send)
   else send()
 
-  if (!win.isVisible()) win.showInactive()
+  showWithoutFocus(win)
   win.moveTop()
 }
 
@@ -120,7 +120,7 @@ function setResumeOffer (text) {
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send)
   else send()
 
-  if (!win.isVisible()) win.showInactive()
+  showWithoutFocus(win)
   win.moveTop()
 }
 
@@ -177,6 +177,11 @@ function create (part) {
 
   win.loadURL('file://' + path.join(config.STATIC_PATH, 'player-chrome.html') +
     '?part=' + part)
+
+  // The window mouse input goes through is not there at all while the page
+  // is still loading, so the first time one of these is shown there is
+  // nothing yet to bring out. This is that first time.
+  win.webContents.once('did-finish-load', () => wakeInput(win))
 
   if (Object.keys(playerChrome.windows).length === 1) watch(main)
 
@@ -239,9 +244,39 @@ function bars () {
 
 function showWindows () {
   for (const win of bars()) {
-    if (!win.isVisible()) win.showInactive()
+    showWithoutFocus(win)
     win.moveTop()
   }
+}
+
+// Shows one of these windows without taking the focus away from the player
+function showWithoutFocus (win) {
+  if (win.isVisible()) return
+
+  win.showInactive()
+  wakeInput(win)
+}
+
+/**
+ * Brings out the window Windows routes this window's mouse input through.
+ *
+ * Chromium keeps that window - a child of this one - hidden when a window is
+ * shown without being activated. The bar is then drawn, sits in the right
+ * place and at the top of the pile, and the hit test lands on it, but
+ * nothing inside it ever hears the press: every button on the bars was dead
+ * until the player was resized or taken full screen and back, which is what
+ * used to put it right.
+ *
+ * A change of size is what brings it out, so the window is stretched by a
+ * pixel and put straight back. Both happen before anything is drawn, so
+ * nothing is seen to move.
+ */
+function wakeInput (win) {
+  if (!win || win.isDestroyed() || !win.isVisible()) return
+
+  const bounds = win.getBounds()
+  win.setBounds(Object.assign({}, bounds, { height: bounds.height + 1 }))
+  win.setBounds(bounds)
 }
 
 // The bars and the time under the pointer, which come and go together. The
