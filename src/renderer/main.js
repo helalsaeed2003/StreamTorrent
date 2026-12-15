@@ -430,7 +430,8 @@ const dispatchHandlers = {
   clearPreview: () => controllers.playback().clearPreview(),
   changePlaybackRate: (dir) => controllers.playback().changePlaybackRate(dir),
   savePosition: () => controllers.playback().savePosition(),
-  mediaEnded: () => controllers.playback().mediaEnded(),
+  mediaEnded: (infoHash, fileIndex) =>
+    controllers.playback().mediaEnded(infoHash, fileIndex),
   mpvReady: () => controllers.playback().mpvReady(),
   mpvEnded: () => controllers.playback().mpvEnded(),
   mpvMaybeLoad: () => controllers.playback().loadIntoMpv(),

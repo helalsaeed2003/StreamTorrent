@@ -4,6 +4,24 @@ All notable changes to StreamTorrent are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version
 numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.9] - 2026-12-15
+
+### Fixed
+
+- **The end of an episode skipped the next one and wrote it off as watched.**
+  When one finished, the one after next started, and the episode in between
+  was marked as watched to the end without ever being shown. mpv is told to
+  keep its window open at the end of a file, so it sits on the last frame
+  with the end still reported rather than closing. Starting the next file
+  takes a moment - the engine has to be told which file to fetch and the
+  server asked for it - and in that moment mpv can report the end a second
+  time for the file that has just finished. The length and position it is
+  judged by still belong to that file, so the second report looked exactly
+  like a real end: it stepped on again, and marked whatever was by then open
+  as finished. An end is now acted on once, and only the next file loading
+  allows another. The player is also told which file an end belongs to, so a
+  late one can no longer be written against the file that followed it.
+
 ## [0.98.8] - 2026-12-15
 
 ### Added

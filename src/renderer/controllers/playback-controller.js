@@ -824,10 +824,24 @@ module.exports = class PlaybackController {
   }
 
   // The video played to the end: count it as watched and forget the position
-  mediaEnded () {
-    const fileSummary = this.state.getPlayingFileSummary()
-    PlaybackPosition.markFinished(fileSummary)
+  mediaEnded (infoHash, fileIndex) {
+    PlaybackPosition.markFinished(this.endedFileSummary(infoHash, fileIndex))
     dispatch('stateSave')
+  }
+
+  /**
+   * The file an end belongs to. The player is told which one it was, since
+   * the next file may already have been opened by the time the end is acted
+   * on, and marking that one as watched to the end would be a lie. Without
+   * a file named, it is whatever is playing - which is what the page says
+   * when an audio or video element of its own reaches its end.
+   */
+  endedFileSummary (infoHash, fileIndex) {
+    const state = this.state
+    if (infoHash == null || fileIndex == null) return state.getPlayingFileSummary()
+
+    const torrentSummary = TorrentSummary.getByKey(state, infoHash)
+    return torrentSummary && torrentSummary.files && torrentSummary.files[fileIndex]
   }
 
   /**

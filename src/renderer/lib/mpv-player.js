@@ -33,6 +33,10 @@ const { dispatch } = require('./dispatcher')
 // How close to the end of a video counts as having reached the end, in seconds
 const END_OF_VIDEO_SECONDS = 5
 
+// Whether the end of the file now open has already been acted on. mpv can
+// report the same end more than once; see endOfFile below.
+let endReported = false
+
 let state = null
 let update = () => {}
 let open_ = false
@@ -125,8 +129,7 @@ function onProperty (name, value) {
         const nearEnd = p.duration > 0 &&
           p.currentTime >= p.duration - END_OF_VIDEO_SECONDS
         if (nearEnd) {
-          dispatch('mediaEnded')
-          dispatch('mpvEnded')
+          endOfFile(p)
         } else {
           p.isStalled = true
           dispatch('update')
@@ -183,6 +186,31 @@ function onProperty (name, value) {
   update()
 }
 
+/**
+ * The end of the file now open, acted on once.
+ *
+ * mpv is told to keep its window open at the end of a file, so it sits on
+ * the last frame with eof-reached set rather than closing. Starting the next
+ * file takes a moment - the engine has to be told which file to fetch and the
+ * server asked for it - and while that is going on mpv can report the end a
+ * second time for the file that has just finished. The length and position
+ * the report is judged by are still that file's, so the second one looks
+ * exactly like a real end.
+ *
+ * Acted on twice, it played the file after next and wrote the one in between
+ * off as watched to the end without it ever being shown. Only the first
+ * report counts, and the next file loading is what allows another.
+ */
+function endOfFile (p) {
+  if (endReported) return
+  endReported = true
+
+  // Named here rather than looked up later: by the time this is acted on,
+  // the next file may already be the one playing
+  dispatch('mediaEnded', p.infoHash, p.fileIndex)
+  dispatch('mpvEnded')
+}
+
 function onEvent (name) {
   const p = playing()
   if (!p) return
@@ -190,6 +218,8 @@ function onEvent (name) {
   if (name === 'file-loaded') {
     p.isReady = true
     p.mpvLoaded = true
+    // A new file has its own end
+    endReported = false
     dispatch('mediaSuccess')
     update()
   } else if (name === 'playback-restart') {
@@ -273,6 +303,7 @@ function insetsFor (state) {
 
 function open (state) {
   open_ = true
+  endReported = false
   session++
   lastInsets = insetsFor(state)
   ipcRenderer.send('mpv-open', lastInsets, session)
@@ -297,6 +328,7 @@ function updateInsets (state) {
 function close () {
   if (!open_) return
   open_ = false
+  endReported = false
   lastInsets = { top: -1, bottom: -1 }
   ipcRenderer.send('mpv-close', session)
 }
