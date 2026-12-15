@@ -13,12 +13,11 @@ const config = require('../../config')
 // Change `state.saved` (which will be saved back to config.json on exit) as
 // needed, for example to deal with config.json format changes across versions
 function run (state) {
-  // Replace '{ version: 1 }' with app version (semver)
-  if (!semver.valid(state.saved.version)) {
-    state.saved.version = '0.0.0' // Pre-0.7.0 version, so run all migrations
-  }
-
-  const version = state.saved.version
+  // Every comparison below is a semver one, and the version on file may have
+  // a fourth part for a small fix, which semver cannot read. Both sides are
+  // taken down to their first three parts to be compared; the whole version
+  // is what gets written back at the end.
+  const version = baseVersion(state.saved.version)
   const saved = state.saved
 
   if (semver.lt(version, '0.7.0')) migrate_0_7_0(saved)
@@ -35,12 +34,27 @@ function run (state) {
   // Settings added after the fork, which no old config has
   fillInNewSettings(saved)
 
-  if (semver.lt(version, config.APP_VERSION)) {
+  if (semver.lt(version, config.APP_VERSION_SEMVER)) {
     installHandlers(state.saved)
   }
 
   // Config is now on the new version
   state.saved.version = config.APP_VERSION
+}
+
+/**
+ * The three-part version to compare with.
+ *
+ * '0.98.8.1' is this app's own way of numbering a small fix, and the three
+ * parts in front of the fourth are its semver. Anything else that is not a
+ * version - the `{ version: 1 }` the very first builds wrote, say - counts as
+ * older than everything, which runs every migration, as it always did.
+ */
+function baseVersion (value) {
+  if (semver.valid(value)) return value
+
+  const fourPart = /^(\d+\.\d+\.\d+)\.\d+$/.exec(String(value))
+  return fourPart ? fourPart[1] : '0.0.0'
 }
 
 // Whenever the app is updated,  re-install default handlers if the user has

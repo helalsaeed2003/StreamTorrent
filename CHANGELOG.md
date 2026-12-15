@@ -2,9 +2,12 @@
 
 All notable changes to StreamTorrent are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version
-numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html),
+with one addition: a small fix carries a fourth part, as in 0.98.8.1, so that
+a build can be told from the one before it without claiming a release of its
+own. Comparisons are made on the first three parts.
 
-## [0.98.9] - 2026-12-15
+## [0.98.8.1] - 2026-12-15
 
 ### Fixed
 

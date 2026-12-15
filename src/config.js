@@ -13,7 +13,24 @@ try {
 
 const APP_NAME = 'StreamTorrent'
 const APP_TEAM = 'WebTorrent, LLC'
-const APP_VERSION = require('../package.json').version
+/**
+ * The version, in two forms.
+ *
+ * A small fix carries a fourth part - 0.98.8.1 - so that a build can be told
+ * from the one before it without claiming a release of its own. package.json
+ * cannot hold that: electron-builder reads the version field with semver and
+ * refuses anything else ("Invalid version"). So the fourth part lives beside
+ * it in fixVersion, and the two are put together here.
+ *
+ * APP_VERSION is the whole thing, which is what the user is shown and what
+ * is written into the settings file. APP_VERSION_SEMVER is the three parts
+ * package.json holds, and is what every version comparison is made with.
+ */
+const APP_VERSION_SEMVER = require('../package.json').version
+const APP_VERSION_FIX = require('../package.json').fixVersion || 0
+const APP_VERSION = APP_VERSION_FIX
+  ? APP_VERSION_SEMVER + '.' + APP_VERSION_FIX
+  : APP_VERSION_SEMVER
 
 // StreamTorrent keeps its settings in a folder of its own, so it can live side
 // by side with an official WebTorrent Desktop install without the two sharing
@@ -46,6 +63,7 @@ module.exports = {
   // credits the authors of the code this is built from, as the licence requires.
   APP_PUBLISHER: APP_NAME,
   APP_VERSION,
+  APP_VERSION_SEMVER,
   APP_WINDOW_TITLE: APP_NAME,
 
   CONFIG_PATH: getConfigPath(),
