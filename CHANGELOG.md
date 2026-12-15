@@ -8,6 +8,16 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The bars took no presses after a video was opened**, again. Clicking the
+  picture still paused, so the page behind the bars was hearing the mouse
+  perfectly well while the bars themselves heard nothing, and only resizing
+  the window brought them back. The two answers that worked before - putting
+  the bars back on top, and bringing out the window their mouse input goes
+  through - are now both applied once more at the one moment that was never
+  covered: when mpv reports that it has the file open and the picture
+  appears. Before that there is no video window in its final place and no
+  picture, which is why opening a player with nothing playing never showed
+  the fault. Both are cheap and do nothing when all is already well.
 - **The end of an episode skipped the next one and wrote it off as watched.**
   When one finished, the one after next started, and the episode in between
   was marked as watched to the end without ever being shown. mpv is told to

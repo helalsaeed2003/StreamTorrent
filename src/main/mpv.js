@@ -201,6 +201,9 @@ function onData (chunk) {
       send('mpv-property', message.name, message.data)
     } else if (message.event) {
       send('mpv-event', message.event, message)
+
+      // The picture has just appeared. See player-chrome's revive.
+      if (message.event === 'file-loaded') windows.playerChrome.revive()
     }
   }
 }

@@ -18,6 +18,7 @@ const playerChrome = module.exports = {
   hide,
   sync,
   raise,
+  revive,
   setHovering,
   isOpen,
   windows: {}
@@ -310,6 +311,30 @@ function raise () {
   if (!open) return
   for (const win of bars()) {
     if (win.isVisible()) win.moveTop()
+  }
+}
+
+/**
+ * Puts the bars back on top and wakes their input.
+ *
+ * Called when mpv has a file open. That is the one moment in opening a
+ * video that cannot be reached without a real video playing: the picture
+ * appears, mpv has its window inside the video window, and the bars have to
+ * be both above all of it and able to hear a press. Presses were still being
+ * lost there after the fixes in 0.98.8, with the page behind the bars taking
+ * clicks normally - a press on the picture paused - while the bars took
+ * none.
+ *
+ * Both calls below are the ones that answered that for the bars and for the
+ * menus, and both do nothing when all is already well: moveTop on a window
+ * already on top, and a size set to what it already is.
+ */
+function revive () {
+  if (!open) return
+  for (const win of bars()) {
+    if (!win.isVisible()) continue
+    win.moveTop()
+    wakeInput(win)
   }
 }
 
