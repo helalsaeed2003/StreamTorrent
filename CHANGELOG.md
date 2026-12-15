@@ -4,6 +4,23 @@ All notable changes to StreamTorrent are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version
 numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.9] - 2026-12-15
+
+### Fixed
+
+- **The speed and subtitle menus went dead after being used once.** Opening
+  one, changing something and closing it left every row, button and slider in
+  it unresponsive the next time it was opened. The menu is shown without
+  being activated, so that pressing a row does not take the focus off the
+  player, and Windows hides the window Chromium routes that menu's mouse
+  input through whenever the menu is put away. The menu was drawn and sat in
+  the right place, but nothing in it ever heard the press. It happened from
+  the second opening onwards because the first one changed the panel's size
+  as it was placed, and a change of size is what brings that window back out.
+  Every show of the menu now does so deliberately, the same way the player's
+  bars have since 0.98.8; the two share one helper rather than each keeping a
+  copy.
+
 ## [0.98.8] - 2026-12-07
 
 ### Added

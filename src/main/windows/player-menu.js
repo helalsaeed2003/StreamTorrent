@@ -26,6 +26,7 @@ const { BrowserWindow } = require('electron')
 
 const config = require('../../config')
 const log = require('../log')
+const wakeInput = require('../wake-input')
 
 // How wide the panel is, and how far it sits from the edges of the player
 const WIDTH = 300
@@ -81,6 +82,11 @@ function create () {
   win.setMenuBarVisibility(false)
   win.loadURL('file://' + path.join(config.STATIC_PATH, 'player-menu.html'))
 
+  // The window mouse input goes through is not there at all while the page is
+  // still loading, so the first time the menu is shown there is nothing yet to
+  // bring out. This is that first time.
+  win.webContents.once('did-finish-load', () => wakeInput(win))
+
   watch(main)
 
   log('player menu window created')
@@ -127,7 +133,14 @@ function show (payload) {
   else send()
 
   sync()
-  if (!win.isVisible()) win.showInactive()
+  if (!win.isVisible()) {
+    win.showInactive()
+
+    // Putting the menu away hides the window its mouse input goes through, so
+    // every show has to bring that window back out. Without this the rows and
+    // sliders were dead on the second and every later opening of the menu.
+    wakeInput(win)
+  }
 
   // Above the video, which is a window of its own, but not above anything
   // outside the app
