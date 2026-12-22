@@ -26,6 +26,7 @@ const { app, dialog, shell } = require('electron')
 
 const config = require('../config')
 const log = require('./log')
+const { fullVersion, isNewerFix } = require('./release-version')
 const windows = require('./windows')
 
 // How long after startup the first check happens. Starting up is busy enough.
@@ -111,21 +112,27 @@ function get () {
   autoUpdater.autoDownload = !config.IS_PORTABLE
   autoUpdater.autoInstallOnAppQuit = !config.IS_PORTABLE
 
+  // It compares the first three parts of the version and no more, so it is
+  // asked first and the fourth is looked at when it finds nothing newer
+  const isUpdateAvailable = autoUpdater.isUpdateAvailable.bind(autoUpdater)
+  autoUpdater.isUpdateAvailable = async info =>
+    await isUpdateAvailable(info) || isNewerFix(info, config.APP_VERSION)
+
   autoUpdater.on('update-available', info => {
-    log('updates: ' + info.version + ' is out, this is ' + app.getVersion())
-    if (config.IS_PORTABLE) offerDownload(info.version)
+    log('updates: ' + fullVersion(info) + ' is out, this is ' + config.APP_VERSION)
+    if (config.IS_PORTABLE) offerDownload(fullVersion(info))
   })
 
   autoUpdater.on('update-not-available', () => {
     log('updates: nothing newer')
     if (asked) {
-      say('StreamTorrent ' + app.getVersion() + ' is the newest version.')
+      say('StreamTorrent ' + config.APP_VERSION + ' is the newest version.')
       asked = false
     }
   })
 
   autoUpdater.on('update-downloaded', info => {
-    log('updates: ' + info.version + ' is ready to install')
+    log('updates: ' + fullVersion(info) + ' is ready to install')
     waiting = info
     offerRestart()
   })
@@ -150,11 +157,11 @@ function get () {
 function offerRestart () {
   if (!waiting) return
   if (playing) {
-    log('updates: ' + waiting.version + ' is ready, waiting for playback to end')
+    log('updates: ' + fullVersion(waiting) + ' is ready, waiting for playback to end')
     return
   }
 
-  const version = waiting.version
+  const version = fullVersion(waiting)
   const win = windows.main.win
 
   const options = {
@@ -193,7 +200,7 @@ function offerDownload (version) {
     title: config.APP_NAME,
     message: 'New version available',
     detail: 'StreamTorrent ' + version + ' is out. This is ' +
-      app.getVersion() + '.\n\nThe portable build does not update itself - ' +
+      config.APP_VERSION + '.\n\nThe portable build does not update itself - ' +
       'download the new one and unzip it over this folder. Your settings are ' +
       'in "Portable Settings" and are kept.',
     buttons: ['Open the releases page', 'Later'],

@@ -72,10 +72,12 @@ fourth goes beside it:
 Everywhere else it is written in full: `## [0.98.8.1]` in `CHANGELOG.md`, and
 `v0.98.8.1` for the tag. Take `fixVersion` out again for the next 0.98.9.
 
-**An installed copy does not offer a small fix by itself.** The updater only
-compares the first three parts, so to 0.98.8 a release of 0.98.8.1 is nothing
-new. Anyone already on 0.98.8 has to download the installer from the Releases
-page and run it. Copies older than 0.98.8 are offered it as usual.
+Installed copies are offered a small fix like any other update. The updater
+reads the fourth part from the tag, so the tag has to carry it.
+
+**0.98.8 is the exception.** It only compares the first three parts, so to it a
+release of 0.98.8.3 is nothing new. Anyone on 0.98.8 has to download the
+installer from the Releases page and run it once.
 
 ## If the build fails
 

@@ -26,6 +26,11 @@ own. Comparisons are made on the first three parts.
   video in the list, rather than whichever the torrent happens to hold first.
   Files outside any folder are taken before the ones inside one, so a folder of
   extras listed above the episodes does not get played in their place.
+- **Small fixes are offered as updates.** The app only looked at the first three
+  parts of a version, so a copy of 0.98.8 took 0.98.8.3 for the same thing and
+  said it was the newest. It looks at all four now, and shows all four. This
+  works from this version on: 0.98.8 itself still has to be updated by
+  downloading the installer.
 
 ## [0.98.8.2] - 2026-12-22
 
