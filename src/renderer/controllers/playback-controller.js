@@ -49,8 +49,8 @@ module.exports = class PlaybackController {
           const torrentSummary = TorrentSummary.getByKey(state, infoHash)
 
           if (index === undefined || initialized) index = torrentSummary.mostRecentFileIndex
-          if (index == null) index = torrentSummary.files.findIndex(TorrentPlayer.isPlayable)
-          if (index == null || index < 0) return cb(new UnplayableTorrentError())
+          if (index == null) index = Playlist.getStartIndex(state, torrentSummary)
+          if (index == null) return cb(new UnplayableTorrentError())
 
           initialized = true
 
@@ -577,7 +577,7 @@ module.exports = class PlaybackController {
     // the first file we can show.
     if (index == null) {
       index = torrentSummary.mostRecentFileIndex
-      if (index == null) index = torrentSummary.files.findIndex(TorrentPlayer.isPlayable)
+      if (index == null) index = Playlist.getStartIndex(state, torrentSummary)
     }
 
     const fileSummary = torrentSummary.files[index]

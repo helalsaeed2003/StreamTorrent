@@ -7,6 +7,7 @@
 
 module.exports = {
   getTree,
+  getFileOrder,
   getFolderKey,
   getFolderPath,
   isPaddingFile
@@ -50,6 +51,23 @@ function getTree (torrentSummary, sortByName) {
   cache.set(infoHash, { fileCount: files.length, sortByName, tree })
 
   return tree
+}
+
+/**
+ * Every file under a node, from the top row to the bottom one, the way the
+ * list shows them with all the folders open: a folder's own folders come
+ * first and its files after them. Returns indexes into torrentSummary.files.
+ */
+function getFileOrder (tree) {
+  const order = []
+
+  const walk = (node) => {
+    node.folders.forEach(walk)
+    for (const entry of node.files) order.push(entry.index)
+  }
+  walk(tree)
+
+  return order
 }
 
 // The key used to remember whether a folder is expanded

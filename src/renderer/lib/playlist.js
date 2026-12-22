@@ -1,4 +1,5 @@
 module.exports = {
+  getStartIndex,
   hasNext,
   getNextIndex,
   hasPrevious,
@@ -13,16 +14,47 @@ module.exports = {
 const TorrentSummary = require('./torrent-summary')
 const TorrentPlayer = require('./torrent-player')
 const FileSearch = require('./file-search')
+const FileTree = require('./file-tree')
 
 // Walking the file list means touching thousands of entries, and these are
 // called on every render, so the list of what Next and Previous step through
-// is worked out once and kept until the torrent, the folder or the search
-// changes. Where we are inside it is cheap to look up again.
+// is worked out once and kept until the torrent, the folder, the search or the
+// way the list is sorted changes. Where we are inside it is cheap to look up
+// again.
 const cache = {
   key: null,
+  // What the search, if there is one, leaves to step through
+  found: [],
+  // What is being stepped through: the above, or the whole list when the file
+  // that is open is not among it
   list: [],
   fileIndex: null,
   at: -1
+}
+
+/**
+ * The file the play button on a torrent starts with when none of it has been
+ * opened yet, or null when there is nothing to play: the first video or song
+ * down the list, or the first picture when there are only pictures.
+ *
+ * Folders are listed above the files next to them, and beside a set of
+ * episodes they hold the extras, so the files outside any folder are looked at
+ * first, and then those one folder down, and so on.
+ */
+function getStartIndex (state, torrentSummary) {
+  const tree = FileTree.getTree(torrentSummary, isSortedByName(state))
+
+  for (const canStart of [TorrentPlayer.isMedia, TorrentPlayer.isPlayable]) {
+    let level = [tree]
+    while (level.length > 0) {
+      for (const node of level) {
+        const entry = node.files.find(entry => canStart(entry.file))
+        if (entry) return entry.index
+      }
+      level = [].concat(...level.map(node => node.folders))
+    }
+  }
+  return null
 }
 
 function hasNext (state) {
@@ -92,9 +124,10 @@ function getPosition (state) {
 }
 
 /**
- * The search that Next and Previous should follow, or null to walk the
- * torrent in order. Only while the search box is open, and only if the
- * preference is on.
+ * The search that Next and Previous should follow, or null to walk the whole
+ * list. Only while the search box is open, only if the preference is on, and
+ * only in the torrent that was searched: another one can be played from its
+ * play button with the box still open.
  */
 function searchInForce (state) {
   const prefs = (state.saved && state.saved.prefs) || {}
@@ -102,9 +135,15 @@ function searchInForce (state) {
 
   const find = state.find
   if (!find || !find.active) return null
+  if (find.infoHash !== state.playing.infoHash) return null
 
   const query = String(find.query || '').trim()
   return query || null
+}
+
+// Whether the list on screen is sorted by name, or left in the torrent's order
+function isSortedByName (state) {
+  return !!(state.saved && state.saved.prefs && state.saved.prefs.sortByName)
 }
 
 function getCurrentLocalURL (state) {
@@ -132,6 +171,7 @@ function updateCache (state) {
   const torrentSummary = TorrentSummary.getByKey(state, infoHash)
   const files = (torrentSummary && torrentSummary.files) || []
   const query = searchInForce(state)
+  const sortByName = isSortedByName(state)
   const current = fileIndex == null ? null : files[fileIndex]
 
   // Images are browsed inside their own folder, like a photo viewer. Audio
@@ -139,50 +179,53 @@ function updateCache (state) {
   const byImage = !!current && TorrentPlayer.isImage(current)
   const folder = byImage ? TorrentPlayer.getFolder(current) : null
 
-  const key = [infoHash, files.length, query, byImage ? 'image' : 'media', folder]
+  const key = [infoHash, files.length, query, sortByName, byImage ? 'image' : 'media', folder]
     .join('\u0000')
+  const build = (query) => current
+    ? buildList(torrentSummary, files, sortByName, query, byImage, folder)
+    : []
 
   if (cache.key !== key) {
     cache.key = key
-    cache.list = current ? buildList(torrentSummary, files, query, byImage, folder) : []
+    cache.found = build(query)
     cache.fileIndex = null
   }
 
   if (cache.fileIndex !== fileIndex) {
     cache.fileIndex = fileIndex
+    cache.list = cache.found
     cache.at = cache.list.indexOf(fileIndex)
 
     // Opening something the search did not find leaves it outside the list it
     // built, so fall back to walking the folder, as it did before the search
     if (cache.at < 0 && query && current) {
-      cache.list = buildList(torrentSummary, files, null, byImage, folder)
+      cache.list = build(null)
       cache.at = cache.list.indexOf(fileIndex)
     }
   }
 }
 
-// Every file Next and Previous may land on, in the order they are stepped
-// through
-function buildList (torrentSummary, files, query, byImage, folder) {
+/**
+ * Every file Next and Previous may land on, in the order they are stepped
+ * through, which is the order of the rows on screen. A torrent may hold its
+ * files in any order at all: one with episode 2 ahead of episode 1 went from
+ * episode 1 straight to episode 3 when that order was followed instead.
+ */
+function buildList (torrentSummary, files, sortByName, query, byImage, folder) {
+  const order = FileTree.getFileOrder(FileTree.getTree(torrentSummary, sortByName))
+
   // With a search open, Next and Previous step through what was found rather
-  // than through the torrent in the order its files happen to be in
+  // than through the whole torrent
   if (query) {
-    const found = FileSearch.matchingIndexes(torrentSummary, query)
-      .filter(index => TorrentPlayer.isPlayable(files[index]))
+    const matches = new Set(FileSearch.matchingIndexes(torrentSummary, query))
+    const found = order.filter(index =>
+      matches.has(index) && TorrentPlayer.isPlayable(files[index]))
     if (found.length > 0) return found
   }
 
-  const list = []
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i]
-    if (!file) continue
-    if (byImage) {
-      if (TorrentPlayer.isImage(file) && TorrentPlayer.getFolder(file) === folder) {
-        list.push(i)
-      }
-    } else if (TorrentPlayer.isMedia(file)) {
-      list.push(i)
-    }
+  if (byImage) {
+    return order.filter(index => TorrentPlayer.isImage(files[index]) &&
+      TorrentPlayer.getFolder(files[index]) === folder)
   }
-  return list
+  return order.filter(index => TorrentPlayer.isMedia(files[index]))
 }

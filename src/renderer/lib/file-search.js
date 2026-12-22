@@ -2,8 +2,7 @@
  * Looking through the files of a torrent by name.
  *
  * Used by the search box in the torrent's file list, and by the playlist, so
- * that Next and Previous can follow a search rather than the order the files
- * happen to be in.
+ * that Next and Previous can follow a search rather than the whole list.
  */
 
 module.exports = {
@@ -39,7 +38,8 @@ function matchingFiles (torrentSummary, query) {
   return matches
 }
 
-// Just the positions in the torrent's file list, in order
+// Just the positions in the torrent's file list, in the torrent's own order,
+// which is not the order the list shows them in
 function matchingIndexes (torrentSummary, query) {
   return matchingFiles(torrentSummary, query).map(match => match.index)
 }

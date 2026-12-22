@@ -7,6 +7,26 @@ with one addition: a small fix carries a fourth part, as in 0.98.8.1, so that
 a build can be told from the one before it without claiming a release of its
 own. Comparisons are made on the first three parts.
 
+## [0.98.8.3] - 2026-12-23
+
+### Fixed
+
+- **Episodes played out of order in some torrents.** Finishing episode 1 led to
+  episode 3, or episode 5 to episode 1. The list on screen is sorted by name,
+  but Next, Previous and autoplay went by the order the torrent holds its files
+  in, which can be any order at all: one of these had episode 2 ahead of
+  episode 1. They now follow the list as it is shown, including during a search
+  and when sorting by name is turned off. 0.98.8.1 put the jump from episode 1
+  to episode 3 down to the end of an episode being reported twice; this is what
+  it really was.
+- A search left open in one torrent no longer decides what comes next in
+  another one, and opening a file the search did not find no longer stops Next
+  from following the search afterwards.
+- The play button on a torrent that has not been opened yet starts the first
+  video in the list, rather than whichever the torrent happens to hold first.
+  Files outside any folder are taken before the ones inside one, so a folder of
+  extras listed above the episodes does not get played in their place.
+
 ## [0.98.8.2] - 2026-12-22
 
 ### Fixed
