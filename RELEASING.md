@@ -58,6 +58,25 @@ installer, the portable zip, and the two files the updater needs.
 That is it. Everyone running the installed version gets it within a few hours,
 or straight away if they restart the app.
 
+## A small fix, with a fourth part
+
+A small fix goes from 0.98.8 to 0.98.8.1, then 0.98.8.2. `package.json` cannot
+hold a fourth part in `"version"`, so that stays at the first three and the
+fourth goes beside it:
+
+```json
+"version": "0.98.8",
+"fixVersion": 1,
+```
+
+Everywhere else it is written in full: `## [0.98.8.1]` in `CHANGELOG.md`, and
+`v0.98.8.1` for the tag. Take `fixVersion` out again for the next 0.98.9.
+
+**An installed copy does not offer a small fix by itself.** The updater only
+compares the first three parts, so to 0.98.8 a release of 0.98.8.1 is nothing
+new. Anyone already on 0.98.8 has to download the installer from the Releases
+page and run it. Copies older than 0.98.8 are offered it as usual.
+
 ## If the build fails
 
 It will tell you which step. The two usual ones:
