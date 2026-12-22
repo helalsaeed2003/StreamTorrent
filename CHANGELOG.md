@@ -7,6 +7,18 @@ with one addition: a small fix carries a fourth part, as in 0.98.8.1, so that
 a build can be told from the one before it without claiming a release of its
 own. Comparisons are made on the first three parts.
 
+## [0.98.8.2] - 2026-12-22
+
+### Fixed
+
+- The next episode starts playing by itself. It used to load and then wait,
+  paused, until play was pressed.
+- The seek bar no longer answers to the empty space underneath it.
+- The player's bars go away with the mouse resting on them, after three seconds
+  without it moving. They used to stay up for as long as it was there.
+- The bars go away with the speed, subtitle or audio menu open too, and take the
+  menu with them, after six seconds without the mouse moving.
+
 ## [0.98.8.1] - 2026-12-15
 
 ### Fixed

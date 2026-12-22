@@ -4,6 +4,10 @@ const { dispatch } = require('../lib/dispatcher')
 // How often the playback position is written down while a video plays
 const SAVE_POSITION_EVERY = 5000
 
+// How far the pointer can be from where it was and still count as lying still,
+// in pixels
+const SAME_PLACE = 2
+
 // Controls local play back: the <video>/<audio> tag and the embedded player
 // Does not control remote casting (Chromecast etc)
 module.exports = class MediaController {
@@ -64,11 +68,15 @@ module.exports = class MediaController {
     // A window appearing or going away under the pointer makes Chromium send a
     // mousemove although the pointer has not moved an inch. Counting that as
     // movement put the bars straight back up the moment they went away, so
-    // they jumped up and down once or twice before settling. A move to exactly
-    // where the pointer already was is no move.
+    // they jumped up and down once or twice before settling. A move to where the
+    // pointer already was is no move. The bars and the page are windows of
+    // their own, and on a scaled screen they can place the same point a pixel
+    // apart, so it has to go a little further than that. A slow move still
+    // counts, since it is measured from the last move that did.
     if (x != null && y != null) {
       const last = this.lastMouseAt
-      if (last && last.x === x && last.y === y) return
+      if (last && Math.abs(last.x - x) <= SAME_PLACE &&
+        Math.abs(last.y - y) <= SAME_PLACE) return
       this.lastMouseAt = { x, y }
     }
 

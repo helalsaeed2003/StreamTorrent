@@ -224,6 +224,7 @@
     // is on, the new state is kept and drawn once the handle is let go.
     let dragging = 0
     let pending = null
+    let holding = null
 
     ipcRenderer.on('player-menu-data', (e, data) => {
       if (dragging > 0) {
@@ -235,9 +236,13 @@
 
     function holdRender () {
       dragging++
+      // A handle held still is still being used
+      clearInterval(holding)
+      holding = setInterval(stirred, 1000)
     }
 
     function releaseRender () {
+      clearInterval(holding)
       if (dragging === 0) return
       dragging = 0
       if (pending) {
@@ -250,6 +255,20 @@
     window.addEventListener('pointerup', releaseRender)
     window.addEventListener('pointercancel', releaseRender)
     window.addEventListener('blur', releaseRender)
+
+    // The menu goes away with the player's bars once the mouse has been still
+    // for a while, so the player has to hear about the mouse being used here
+    function stirred () {
+      act('mediaMouseMoved', false)
+    }
+
+    window.addEventListener('mousemove', e => {
+      // Let go of where this window never saw it, such as after it went away
+      if (e.buttons === 0) releaseRender()
+      act('mediaMouseMoved', false, e.screenX, e.screenY)
+    })
+    window.addEventListener('mousedown', stirred)
+    window.addEventListener('wheel', stirred)
 
     function act (action, ...args) {
       ipcRenderer.send('player-menu-action', action, args)

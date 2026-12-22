@@ -292,18 +292,31 @@ function getPlayingFileSummary () {
   return torrentSummary.files[this.playing.fileIndex]
 }
 
+// How long the mouse has to lie still before the player's bars go, in ms: over
+// the picture, on one of the bars, and with one of the menus up. Longer on the
+// bars, where the user may be about to press something, and longer again with
+// a menu, which goes along with them.
+const HIDE_AFTER = 1200
+const HIDE_AFTER_ON_BARS = 3000
+const HIDE_AFTER_WITH_MENU = 6000
+
 function shouldHidePlayerControls () {
   // The image viewer has no timeline to get out of the way of, so its controls
   // stay put
   if (this.playing.type === 'image') return false
 
-  // A menu is up, and it hangs off the controls
-  if (this.playing.openMenu) return false
+  // Only a video has a picture to get out of the way of. Over anything else
+  // the controls stay while they, or a menu, are being used
+  const { openMenu, mouseInControls } = this.playing
+  if (this.playing.type !== 'video' && (openMenu || mouseInControls)) return false
+
+  const wait = openMenu
+    ? HIDE_AFTER_WITH_MENU
+    : mouseInControls ? HIDE_AFTER_ON_BARS : HIDE_AFTER
 
   return this.location.url() === 'player' &&
     this.playing.mouseStationarySince !== 0 &&
-    new Date().getTime() - this.playing.mouseStationarySince > 1200 &&
-    !this.playing.mouseInControls &&
+    new Date().getTime() - this.playing.mouseStationarySince > wait &&
     !this.playing.isPaused &&
     this.playing.location === 'local'
 }

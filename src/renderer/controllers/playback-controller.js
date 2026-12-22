@@ -465,13 +465,16 @@ module.exports = class PlaybackController {
   }
 
   // Hide player controls while playing video, if the mouse stays still for a while
-  // Never hide the controls when:
-  // * The mouse is over the controls or we're scrubbing (see CSS)
-  // * The video is paused
+  // It takes longer with the mouse on the controls, and longer again with a menu
+  // up. Never hide the controls when:
+  // * The video is paused, which it is while we're scrubbing
   // * The video is playing remotely on Chromecast or Airplay
   showOrHidePlayerControls () {
     const state = this.state
     const hideControls = state.shouldHidePlayerControls()
+
+    // A menu hangs off the controls, so it goes when they do
+    if (hideControls) state.playing.openMenu = null
 
     if (hideControls !== state.playing.hideControls) {
       state.playing.hideControls = hideControls
@@ -677,7 +680,7 @@ module.exports = class PlaybackController {
       state.playing.mpvLoadedUrl = null
       state.playing.mpvLoaded = false
       if (!MpvPlayer.isOpen()) MpvPlayer.open(state)
-      this.loadIntoMpv()
+      this.loadIntoMpv(true)
     }
 
     this.update()
@@ -752,8 +755,14 @@ module.exports = class PlaybackController {
    * Hands the file to mpv, once both the engine and the torrent-to-HTTP server
    * are ready. Called again as each of those becomes available, and whenever
    * the file changes; it does nothing until it has everything it needs.
+   *
+   * A file that has just been picked always starts playing. Whether the player
+   * is paused says nothing about it: that is about the file before, and mpv
+   * pauses by itself at the end of a file, so the next episode used to load
+   * and then sit there paused. Only a file that has been waiting for the engine
+   * or the server goes by it, since the user may have paused in the meantime.
    */
-  loadIntoMpv () {
+  loadIntoMpv (justPicked) {
     const state = this.state
     if (!usesMpv(state) || !state.playing.mpvReady || !state.server) return
 
@@ -772,7 +781,7 @@ module.exports = class PlaybackController {
       'sub-delay': state.playing.subtitleDelay || 0,
       'sub-scale': state.playing.subtitleScale || 1,
       aid: fileSummary && fileSummary.audioTrack != null ? fileSummary.audioTrack : undefined,
-      pause: state.playing.isPaused ? 'yes' : 'no'
+      pause: state.playing.isPaused && !justPicked ? 'yes' : 'no'
     })
   }
 

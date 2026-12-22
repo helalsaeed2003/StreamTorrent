@@ -56,6 +56,13 @@
      * The seek bar runs flush along the top edge of the window, so the bar
      * stops where the picture starts and no dark strip stands above it.
      */
+    .player .controls .scrub-bar {
+      /* As far down as the bar and its handle reach while hovered, and no
+         further: below that is the empty part of the controls */
+      top: -6px;
+      height: 12px;
+    }
+
     .player .controls .loading-bar {
       top: -6px;
       height: 6px;

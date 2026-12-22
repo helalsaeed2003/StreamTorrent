@@ -671,7 +671,7 @@ body.drag .app::after {
 .player .controls .scrub-bar {
   position: absolute;
   width: 100%;
-  height: 33px; /* 5px .loading-bar plus 14px above and below */
+  height: 19px; /* 5px .loading-bar plus 14px above, and nothing below it */
   top: -14px;
   left: 0;
   -webkit-app-region: no-drag;

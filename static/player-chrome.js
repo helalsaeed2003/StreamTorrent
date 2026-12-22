@@ -286,7 +286,11 @@ function listen () {
   // the focus settles, which looks like a button that does nothing.
   window.addEventListener('mousedown', () => ipcRenderer.send('player-chrome-focus'), true)
 
-  // The pointer being on a bar keeps the bars up
+  // Pressing something counts as the pointer moving, so the bars do not go
+  // while their buttons are being used without the mouse going anywhere
+  window.addEventListener('mousedown', () => act('mediaMouseMoved', true))
+
+  // The pointer being on a bar keeps the bars up for longer
   // Where the pointer is goes with it: a window coming or going under the
   // pointer makes Chromium send a mousemove although nothing moved, and the
   // player ignores a move to where the pointer already was
@@ -297,7 +301,10 @@ function listen () {
   // would stay up for good, since the picture below them is mpv's own window
   // and sends the page no events of its own
   document.addEventListener('mouseleave', () => {
-    act('mediaMouseMoved', false)
+    // The bars going away under a pointer lying still is not the pointer
+    // leaving them. Counting it as a move would bring them straight back.
+    if (shown.visible) act('mediaMouseMoved', false)
+    else act('controlsPointerGone')
     if (part === 'controls') {
       scrubbing = null
       hover(false)
@@ -310,6 +317,7 @@ function listen () {
     act('controlsPointerGone')
   })
   window.addEventListener('wheel', e => {
+    act('mediaMouseMoved', true)
     act('changeVolume', (-e.deltaY | e.deltaX) / 500)
   })
 }
@@ -401,6 +409,8 @@ function draw (data) {
   // still be dragging the handle either
   if (!shown.visible) {
     dropDrag()
+    // The pointer may still be lying where the seek bar was
+    scrubbing = null
     if (hovering) hover(false)
   }
 

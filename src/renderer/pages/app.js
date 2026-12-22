@@ -49,9 +49,9 @@ class App extends React.Component {
     const state = this.props.state
 
     // Hide player controls while playing video, if the mouse stays still for a while
-    // Never hide the controls when:
-    // * The mouse is over the controls or we're scrubbing (see CSS)
-    // * The video is paused
+    // It takes longer with the mouse on the controls, and longer again with a
+    // menu up. Never hide the controls when:
+    // * The video is paused, which it is while we're scrubbing
     // * The video is playing remotely on Chromecast or Airplay
     const hideControls = state.shouldHidePlayerControls()
 
