@@ -7,6 +7,15 @@ with one addition: a small fix carries a fourth part, as in 0.98.8.1, so that
 a build can be told from the one before it without claiming a release of its
 own. Comparisons are made on the first three parts.
 
+## [0.98.8.4] - 2026-12-27
+
+### Changed
+
+- **A new icon.** Three electrons race round a nucleus of three, and the near
+  side of their paths makes the play button. It takes the place of one that was
+  close to the Electron logo, and points right, as play does. The taskbar and
+  other small sizes have drawings of their own, so they stay sharp.
+
 ## [0.98.8.3] - 2026-12-23
 
 ### Fixed

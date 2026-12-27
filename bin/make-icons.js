@@ -1,22 +1,22 @@
 #!/usr/bin/env node
 
 /**
- * Draws the StreamTorrent app icon and writes it out as the .png and .ico files
- * the app and the Windows build need.
+ * Draws the icon that .torrent files get and writes it out as the .png and .ico
+ * files the app and the Windows build need.
  *
  * Everything is drawn here rather than shipped as a binary, so the icon can be
  * tweaked by editing the numbers below and re-running:
  *
  *   node bin/make-icons.js
  *
- * NOTE: the app icon it draws is NOT the one in use. static/StreamTorrent.ico
- * and .png now hold the icon the user picked instead, which running this would
- * overwrite. Only the .torrent file icon still comes from here.
+ * The app's own icon is not drawn here: see bin/make-app-icon.js.
  */
 
 const fs = require('fs')
 const path = require('path')
 const zlib = require('zlib')
+
+const encodeIco = require('./encode-ico')
 
 const STATIC_PATH = path.join(__dirname, '..', 'static')
 
@@ -25,12 +25,6 @@ const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
 const PNG_SIZE = 512
 
 // --- the drawing ----------------------------------------------------------
-
-const APP_COLOURS = {
-  topLeft: [0x5b, 0x2b, 0xd8], // indigo
-  bottomRight: [0x00, 0xc2, 0xa8], // teal
-  mark: [0xff, 0xff, 0xff]
-}
 
 const FILE_COLOURS = {
   topLeft: [0xf5, 0xf6, 0xfa], // near-white "page"
@@ -192,35 +186,6 @@ function encodePng (size, rgba) {
   ])
 }
 
-// --- ICO encoding ---------------------------------------------------------
-
-// Each image is stored as a PNG inside the .ico, which Windows has understood
-// since Vista.
-function encodeIco (images) {
-  const header = Buffer.alloc(6)
-  header.writeUInt16LE(0, 0) // reserved
-  header.writeUInt16LE(1, 2) // type: icon
-  header.writeUInt16LE(images.length, 4)
-
-  const directory = Buffer.alloc(16 * images.length)
-  let offset = header.length + directory.length
-
-  images.forEach((image, i) => {
-    const entry = i * 16
-    directory[entry] = image.size >= 256 ? 0 : image.size // 0 means 256
-    directory[entry + 1] = image.size >= 256 ? 0 : image.size
-    directory[entry + 2] = 0 // palette size
-    directory[entry + 3] = 0 // reserved
-    directory.writeUInt16LE(1, entry + 4) // colour planes
-    directory.writeUInt16LE(32, entry + 6) // bits per pixel
-    directory.writeUInt32LE(image.png.length, entry + 8)
-    directory.writeUInt32LE(offset, entry + 12)
-    offset += image.png.length
-  })
-
-  return Buffer.concat([header, directory, ...images.map(i => i.png)])
-}
-
 // --- write everything out -------------------------------------------------
 
 function buildIcon (name, colours, isFileIcon) {
@@ -238,5 +203,4 @@ function buildIcon (name, colours, isFileIcon) {
   console.log('wrote ' + pngPath)
 }
 
-buildIcon('StreamTorrent', APP_COLOURS, false)
 buildIcon('StreamTorrentFile', FILE_COLOURS, true)
